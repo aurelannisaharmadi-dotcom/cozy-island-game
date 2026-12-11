@@ -1,0 +1,2017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cozy Island: Fish, Aquarium & Kitchen Simulator</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #4fc3f7;
+      font-family: 'Fredoka', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: pointer;
+    }
+
+    /* Compact Transparent Top HUD */
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .hud-group {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      pointer-events: auto;
+    }
+
+    .pill {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      border: 3px solid rgba(255, 255, 255, 0.95);
+      border-radius: 999px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 6px 16px rgba(15, 55, 95, 0.16);
+      color: #263238;
+      font-weight: 700;
+      font-size: 18px;
+      transition: transform 0.15s ease;
+    }
+
+    .pill.pop {
+      transform: scale(1.12);
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(8px);
+      border: 3px solid #ffffff;
+      border-radius: 50%;
+      width: 46px;
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(15, 55, 95, 0.16);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      transform: translateY(-2px) scale(1.05);
+      background: #ffffff;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Diegetic Floating 2D Screen-Space Markers */
+    #diegetic-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    .marker {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(255, 255, 255, 0.92);
+      border: 2.5px solid #ffffff;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #263238;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: opacity 0.15s ease;
+    }
+
+    .marker.alert {
+      background: #ff5252;
+      color: #ffffff;
+      border-color: #fff59d;
+      font-size: 20px;
+      padding: 5px 12px;
+      animation: bounceAlert 0.45s infinite alternate ease-in-out;
+    }
+
+    @keyframes bounceAlert {
+      from { transform: translate(-50%, -100%) scale(1); }
+      to { transform: translate(-50%, -118%) scale(1.16); }
+    }
+
+    /* Cooking Progress Bar Floating Over Pot */
+    .cook-bar-wrap {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      width: 84px;
+      height: 14px;
+      background: rgba(30, 41, 59, 0.8);
+      border: 2.5px solid #ffffff;
+      border-radius: 999px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      display: none;
+    }
+
+    .cook-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #4caf50;
+      transition: background-color 0.15s ease;
+    }
+
+    /* Compact Bottom Action Prompt */
+    #action-pill {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: rgba(255, 255, 255, 0.94);
+      border: 3px solid #ffd54f;
+      border-radius: 999px;
+      padding: 10px 22px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #263238;
+      box-shadow: 0 8px 24px rgba(15, 55, 95, 0.22);
+      z-index: 25;
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    #action-pill.visible {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Compact Upgrade Modal Card */
+    #upgrade-popover {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border: 4px solid #ffffff;
+      border-radius: 26px;
+      padding: 20px 24px;
+      box-shadow: 0 18px 40px rgba(15, 55, 95, 0.28);
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 300px;
+    }
+
+    #upgrade-popover.open {
+      display: flex;
+      animation: popIn 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes popIn {
+      to { transform: translate(-50%, -50%) scale(1); }
+    }
+
+    .upg-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 20px;
+      font-weight: 700;
+      color: #263238;
+    }
+
+    .upg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f1f8e9;
+      border: 2px solid #c5e1a5;
+      border-radius: 18px;
+      padding: 10px 14px;
+      gap: 12px;
+    }
+
+    .upg-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      color: #33691e;
+      font-size: 16px;
+    }
+
+    .upg-buy {
+      background: linear-gradient(180deg, #ffd54f, #ffb300);
+      border: 2px solid #ffffff;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 15px;
+      color: #3e2723;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(255, 179, 0, 0.35);
+      transition: transform 0.1s ease;
+    }
+
+    .upg-buy:hover:not(:disabled) {
+      transform: scale(1.06);
+    }
+
+    .upg-buy:disabled {
+      background: #cfd8dc;
+      color: #78909c;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .floating-toast {
+      position: fixed;
+      pointer-events: none;
+      font-weight: 700;
+      font-size: 20px;
+      color: #ffb300;
+      text-shadow: 0 2px 0 #3e2723, 0 4px 10px rgba(0,0,0,0.25);
+      z-index: 35;
+      animation: floatUpFade 1.1s ease-out forwards;
+    }
+
+    @keyframes floatUpFade {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.8); }
+      30% { opacity: 1; transform: translate(-50%, -22px) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, -58px) scale(1); }
+    }
+  </style>
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Diegetic Floating Icons Layer -->
+  <div id="diegetic-layer">
+    <div id="marker-dock" class="marker">🎣</div>
+    <div id="marker-aquarium" class="marker">🐠 0/8</div>
+    <div id="marker-crate" class="marker">🐟</div>
+    <div id="marker-stove" class="marker">🍳</div>
+    <div id="marker-spice" class="marker">🌿</div>
+    <div id="marker-serve" class="marker">🍽️</div>
+    <div id="marker-upgrade" class="marker">⬆️</div>
+    <div id="marker-player" class="marker" style="display:none;">!</div>
+
+    <div id="cook-bar-wrap" class="cook-bar-wrap">
+      <div id="cook-bar-fill" class="cook-bar-fill"></div>
+    </div>
+  </div>
+
+  <!-- Minimal Transparent Top HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div id="hud-coins" class="pill">🪙 <span id="coin-val">50</span>G</div>
+      <div id="hud-fish" class="pill">🐟 <span id="fish-val">1</span></div>
+      <div id="hud-hand" class="pill" style="display:none;">✋ <span id="hand-icon">🐟</span></div>
+    </div>
+    <div class="hud-group">
+      <button id="btn-cam" class="icon-btn" title="Reset Camera">🎥</button>
+      <button id="btn-audio" class="icon-btn" title="Toggle Audio">🔊</button>
+    </div>
+  </div>
+
+  <!-- Concise Interactive Action Pill -->
+  <div id="action-pill">
+    <span id="action-icon">🎣</span>
+    <span id="action-label">Cast</span>
+  </div>
+
+  <!-- Upgrade Stand Popover -->
+  <div id="upgrade-popover">
+    <div class="upg-header">
+      <span>⬆️ Island Upgrades</span>
+      <button id="upg-close" class="icon-btn" style="width:34px;height:34px;font-size:15px;">✕</button>
+    </div>
+    <div class="upg-row">
+      <div class="upg-info">
+        <span style="font-size:24px;">🎣</span>
+        <div>
+          <div>Rod Lv.<span id="rod-lvl">1</span></div>
+          <div style="font-size:12px;opacity:0.75;">Faster & rarer fish</div>
+        </div>
+      </div>
+      <button id="buy-rod" class="upg-buy">🪙 40G</button>
+    </div>
+    <div class="upg-row">
+      <div class="upg-info">
+        <span style="font-size:24px;">👢</span>
+        <div>
+          <div>Boots Lv.<span id="boot-lvl">1</span></div>
+          <div style="font-size:12px;opacity:0.75;">Faster walk speed</div>
+        </div>
+      </div>
+      <button id="buy-boot" class="upg-buy">🪙 35G</button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * COZY ISLAND: FISH, AQUARIUM & KITCHEN SIMULATOR
+     * Spatial Layout (4-6+ unit clear zones, unobstructed camera, zero overlap):
+     * - Front-Left / South-West (X: -12 to -3, Z: +4 to +15): Wooden Dock extending into open ocean
+     * - Center (X: -2 to +3, Z: -2 to +3): Grassy Plaza & Transparent Glass Aquarium Tank
+     * - Back-Right / North-East (X: +5 to +14, Z: -12 to -4): Open Pergola Kitchen Pavilion
+     *   * Fish Crate: (6.2, -9.2)
+     *   * Stove + 3D Pot: (9.5, -9.2)
+     *   * Spice Rack: (12.8, -9.2)
+     *   * Serving Counter: (12.8, -5.2)
+     * - Upgrade Stand along main path: (-4.5, -5.5)
+     */
+
+    // ==========================================
+    // 1. WEB AUDIO API SYNTHESIZER
+    // ==========================================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, type = 'sine', duration = 0.15, vol = 0.15, slideTo = null) {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      step() {
+        this.playTone(130 + Math.random() * 25, 'triangle', 0.06, 0.05, 80);
+      }
+
+      splash() {
+        this.playTone(320, 'sine', 0.18, 0.16, 120);
+        setTimeout(() => this.playTone(480, 'sine', 0.14, 0.1, 220), 55);
+      }
+
+      biteAlert() {
+        this.playTone(660, 'square', 0.1, 0.12, 880);
+        setTimeout(() => this.playTone(990, 'square', 0.14, 0.14), 90);
+      }
+
+      catchFish() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          setTimeout(() => this.playTone(f, 'triangle', 0.16, 0.14), i * 65);
+        });
+      }
+
+      sizzle() {
+        if (this.muted) return;
+        this.init();
+        const bufferSize = this.ctx.sampleRate * 0.14;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 1800;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.06, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.14);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start();
+      }
+
+      spiceSparkle() {
+        [880, 1174.66, 1318.5, 1760].forEach((f, i) => {
+          setTimeout(() => this.playTone(f, 'sine', 0.18, 0.12), i * 45);
+        });
+      }
+
+      coin() {
+        this.playTone(987.77, 'sine', 0.1, 0.16);
+        setTimeout(() => this.playTone(1318.51, 'sine', 0.25, 0.18), 75);
+      }
+
+      upgrade() {
+        [440, 554.37, 659.25, 880].forEach((f, i) => {
+          setTimeout(() => this.playTone(f, 'triangle', 0.2, 0.16), i * 75);
+        });
+      }
+
+      burn() {
+        this.playTone(190, 'sawtooth', 0.28, 0.14, 95);
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    // ==========================================
+    // 2. GAME STATE & CONFIGURATION
+    // ==========================================
+    const FISH_SPECIES = [
+      { name: 'Clownfish', emoji: '🐠', color: 0xff7043, stripe: 0xffffff, value: 25, weight: 50 },
+      { name: 'Blue Tang', emoji: '🐟', color: 0x29b6f6, stripe: 0xffeb3b, value: 35, weight: 30 },
+      { name: 'Golden Koi', emoji: '🐡', color: 0xffca28, stripe: 0xff5252, value: 60, weight: 15 },
+      { name: 'Ruby Snapper', emoji: '🦞', color: 0xec407a, stripe: 0xfff59d, value: 90, weight: 5 }
+    ];
+
+    const state = {
+      coins: 50,
+      fishInventory: [FISH_SPECIES[0]], // Start with 1 fresh fish
+      heldItem: null, // null | { type: 'fish', species } | { type: 'spice' } | { type: 'dish', species, spiced, burned }
+      rodLevel: 1,
+      bootLevel: 1,
+      fishing: {
+        active: false,
+        phase: 'idle', // 'idle' | 'waiting' | 'bite'
+        timer: 0,
+        bobberPos: new THREE.Vector3(-8.5, -0.2, 13.5)
+      },
+      cooking: {
+        hasFish: false,
+        species: null,
+        spiced: false,
+        progress: 0, // 0 to 100 (70-92 optimal, >92 burned)
+        burned: false,
+        sizzleTimer: 0
+      },
+      aquariumFish: [], // 3D swimming fish meshes
+      aquariumCoins: [], // 3D collectible coin meshes
+      particles: []
+    };
+
+    // ==========================================
+    // 3. THREE.JS SCENE, CAMERA & LIGHTING
+    // ==========================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x64d2ff);
+    scene.fog = new THREE.FogExp2(0x64d2ff, 0.011);
+
+    // Elevated Isometric / Third-Person Camera
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 180);
+    const camOffsetDefault = new THREE.Vector3(-12, 16.5, 16.5);
+    const camOffset = camOffsetDefault.clone();
+    let camYaw = 0;
+    let camZoom = 1.0;
+
+    // Warm Sunlight & Sky/Ground Hemisphere Fill
+    const hemiLight = new THREE.HemisphereLight(0xdff6ff, 0xffe082, 0.78);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff8e7, 1.15);
+    sunLight.position.set(16, 28, 18);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 75;
+    const d = 24;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // ==========================================
+    // 4. COLLISION SYSTEM & INTERACTIVE ZONES
+    // ==========================================
+    const colliders = []; // { x, z, hw, hd } AABB boxes
+    const interactables = []; // { id, x, z, radius, mesh, label, icon, action }
+
+    function addBoxCollider(x, z, width, depth) {
+      colliders.push({ x, z, hw: width * 0.5, hd: depth * 0.5 });
+    }
+
+    // Walkable Island Bounds check (Main Island + Wooden Dock Pier)
+    function isWalkable(x, z) {
+      // Main Island grass/sand platform: X [-13.5, 15.5], Z [-13.5, 9.5]
+      const onIsland = x >= -13.2 && x <= 15.2 && z >= -13.2 && z <= 9.2;
+      // Wooden Dock Pier extending South-West: X [-10.2, -6.8], Z [8.5, 13.8]
+      const onDock = x >= -10.1 && x <= -6.9 && z >= 8.5 && z <= 13.6;
+      return onIsland || onDock;
+    }
+
+    function resolveCollisions(pos, radius = 0.55) {
+      // Clamp to island + dock walkable shape
+      if (pos.z > 9.2 && (pos.x < -10.1 || pos.x > -6.9)) {
+        // Near dock entrance transition
+        if (pos.x >= -10.4 && pos.x <= -6.6) {
+          pos.x = THREE.MathUtils.clamp(pos.x, -10.1, -6.9);
+        } else {
+          pos.z = 9.2;
+        }
+      }
+      if (!isWalkable(pos.x, pos.z)) {
+        if (pos.z > 9.2) {
+          pos.x = THREE.MathUtils.clamp(pos.x, -10.1, -6.9);
+          pos.z = THREE.MathUtils.clamp(pos.z, -13.2, 13.6);
+        } else {
+          pos.x = THREE.MathUtils.clamp(pos.x, -13.2, 15.2);
+          pos.z = THREE.MathUtils.clamp(pos.z, -13.2, 9.2);
+        }
+      }
+
+      // Push out of AABB colliders smoothly
+      for (const box of colliders) {
+        const minX = box.x - box.hw - radius;
+        const maxX = box.x + box.hw + radius;
+        const minZ = box.z - box.hd - radius;
+        const maxZ = box.z + box.hd + radius;
+
+        if (pos.x > minX && pos.x < maxX && pos.z > minZ && pos.z < maxZ) {
+          const penLeft = pos.x - minX;
+          const penRight = maxX - pos.x;
+          const penTop = pos.z - minZ;
+          const penBottom = maxZ - pos.z;
+          const minPen = Math.min(penLeft, penRight, penTop, penBottom);
+
+          if (minPen === penLeft) pos.x = minX;
+          else if (minPen === penRight) pos.x = maxX;
+          else if (minPen === penTop) pos.z = minZ;
+          else pos.z = maxZ;
+        }
+      }
+    }
+
+    // ==========================================
+    // 5. WORLD CONSTRUCTION (ZONED & CLEAR)
+    // ==========================================
+    function mat(color, roughness = 0.65, metalness = 0.05) {
+      return new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
+    }
+
+    // --- Animated Low-Poly Ocean ---
+    const oceanGeo = new THREE.PlaneGeometry(180, 180, 48, 48);
+    oceanGeo.rotateX(-Math.PI / 2);
+    const oceanMat = new THREE.MeshStandardMaterial({
+      color: 0x00b0ff,
+      roughness: 0.25,
+      metalness: 0.1,
+      flatShading: true
+    });
+    const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+    oceanMesh.position.y = -0.55;
+    oceanMesh.receiveShadow = true;
+    scene.add(oceanMesh);
+
+    const oceanBaseY = new Float32Array(oceanGeo.attributes.position.count);
+    for (let i = 0; i < oceanBaseY.length; i++) {
+      oceanBaseY[i] = oceanGeo.attributes.position.getY(i);
+    }
+
+    // --- Island Base (Sandy Beach Rim + Lush Green Turf) ---
+    const sandBase = new THREE.Mesh(new THREE.BoxGeometry(31.5, 1.2, 25.5), mat(0xffe082, 0.85));
+    sandBase.position.set(1.0, -0.55, -2.0);
+    sandBase.receiveShadow = true;
+    scene.add(sandBase);
+
+    const grassTop = new THREE.Mesh(new THREE.BoxGeometry(29.2, 0.5, 23.2), mat(0x7cb342, 0.8));
+    grassTop.position.set(1.0, -0.15, -2.0);
+    grassTop.receiveShadow = true;
+    scene.add(grassTop);
+
+    // --- Clean Stone & Sand Pathways (Zero Obstacles) ---
+    function createPathStone(x, z, w, d, color = 0xfff3e0) {
+      const stone = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), mat(color, 0.9));
+      stone.position.set(x, 0.11, z);
+      stone.receiveShadow = true;
+      scene.add(stone);
+    }
+
+    // Path 1: Dock (-8.5, 9) -> Center Aquarium Plaza (0, 1)
+    for (let t = 0; t <= 1; t += 0.14) {
+      createPathStone(
+        THREE.MathUtils.lerp(-8.5, -2.5, t),
+        THREE.MathUtils.lerp(8.5, 2.5, t),
+        2.2, 1.8
+      );
+    }
+    // Plaza Ring around Aquarium
+    createPathStone(0.5, 0.5, 8.2, 8.2, 0xfff8e1);
+
+    // Path 2: Center Aquarium Plaza (3, -1) -> Open Kitchen Pavilion (9.5, -5.5)
+    for (let t = 0; t <= 1; t += 0.14) {
+      createPathStone(
+        THREE.MathUtils.lerp(3.5, 9.5, t),
+        THREE.MathUtils.lerp(-1.5, -5.2, t),
+        2.2, 1.8
+      );
+    }
+
+    // Path 3: Plaza (-2, -2) -> Upgrade Stand (-4.5, -5.5)
+    for (let t = 0; t <= 1; t += 0.25) {
+      createPathStone(
+        THREE.MathUtils.lerp(-2.0, -4.5, t),
+        THREE.MathUtils.lerp(-2.0, -5.2, t),
+        1.7, 1.5
+      );
+    }
+
+    // ==========================================
+    // ZONE 1: FRONT-LEFT WOODEN DOCK (X: -8.5, Z: 8.5..14.2)
+    // ==========================================
+    const dockGroup = new THREE.Group();
+    scene.add(dockGroup);
+
+    // Wooden planks extending over water
+    for (let z = 8.2; z <= 14.0; z += 0.72) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.22, 0.62), mat(0xa1887f, 0.75));
+      plank.position.set(-8.5, 0.16, z);
+      plank.castShadow = true;
+      plank.receiveShadow = true;
+      dockGroup.add(plank);
+    }
+
+    // Dock Support Posts & Bollards (kept low so camera view is 100% clear)
+    [[-10.2, 8.6], [-6.8, 8.6], [-10.2, 13.8], [-6.8, 13.8]].forEach(([px, pz]) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 1.6, 8), mat(0x6d4c41));
+      post.position.set(px, 0.2, pz);
+      post.castShadow = true;
+      dockGroup.add(post);
+
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.14, 8), mat(0xffca28));
+      cap.position.set(px, 1.02, pz);
+      dockGroup.add(cap);
+    });
+
+    // Fishing Bucket & Coiled Rope Prop on Dock Edge (Clear of walkway)
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.45, 10), mat(0xef5350));
+    bucket.position.set(-6.9, 0.48, 12.6);
+    bucket.castShadow = true;
+    dockGroup.add(bucket);
+
+    // 3D Bobber & Fishing Line
+    const bobberGroup = new THREE.Group();
+    const bobberTop = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xff1744));
+    const bobberBot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xffffff));
+    bobberGroup.add(bobberTop, bobberBot);
+    bobberGroup.visible = false;
+    scene.add(bobberGroup);
+
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+    const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const fishingLine = new THREE.Line(lineGeo, lineMat);
+    fishingLine.visible = false;
+    scene.add(fishingLine);
+
+    // Ripple Ring around Bobber
+    const rippleRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.25, 0.42, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+    );
+    rippleRing.rotation.x = -Math.PI / 2;
+    rippleRing.visible = false;
+    scene.add(rippleRing);
+
+    interactables.push({
+      id: 'dock',
+      x: -8.5,
+      z: 13.2,
+      radius: 3.2,
+      worldPos: new THREE.Vector3(-8.5, 1.5, 14.2),
+      getPrompt: () => state.fishing.active
+        ? (state.fishing.phase === 'bite' ? { icon: '❗', text: 'Reel In!' } : { icon: '⏳', text: 'Waiting...' })
+        : { icon: '🎣', text: 'Cast Line' },
+      interact: () => handleFishingAction()
+    });
+
+    // ==========================================
+    // ZONE 2: CENTER GLASS AQUARIUM (X: 0.5, Z: 0.5)
+    // ==========================================
+    const aqX = 0.5, aqZ = 0.5;
+    const aqW = 4.6, aqD = 3.6, aqH = 2.4;
+    const aqGroup = new THREE.Group();
+    aqGroup.position.set(aqX, 0.1, aqZ);
+    scene.add(aqGroup);
+
+    // Stone Pedestal Base
+    const aqBase = new THREE.Mesh(new THREE.BoxGeometry(aqW + 0.4, 0.55, aqD + 0.4), mat(0x78909c));
+    aqBase.position.y = 0.275;
+    aqBase.castShadow = true;
+    aqBase.receiveShadow = true;
+    aqGroup.add(aqBase);
+
+    // Sandy Tank Floor & Coral Decor
+    const aqSand = new THREE.Mesh(new THREE.BoxGeometry(aqW - 0.1, 0.2, aqD - 0.1), mat(0xffe082));
+    aqSand.position.y = 0.62;
+    aqGroup.add(aqSand);
+
+    const coral1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 0), mat(0xff4081));
+    coral1.position.set(-1.1, 0.9, -0.6);
+    const coral2 = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.75, 6), mat(0xab47bc));
+    coral2.position.set(1.2, 0.95, 0.7);
+    const seaweed = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.95, 0.18), mat(0x26a69a));
+    seaweed.position.set(0.3, 1.0, -0.8);
+    aqGroup.add(coral1, coral2, seaweed);
+
+    // Translucent Glass Tank Walls
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x80deea,
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.1,
+      metalness: 0.05,
+      depthWrite: false
+    });
+    const aqGlass = new THREE.Mesh(new THREE.BoxGeometry(aqW, aqH, aqD), glassMat);
+    aqGlass.position.y = 0.55 + aqH * 0.5;
+    aqGroup.add(aqGlass);
+
+    // Crisp Corner Frame Trim (No roof blocking top-down view)
+    const frameMat = mat(0x37474f);
+    [[-aqW/2, -aqD/2], [aqW/2, -aqD/2], [-aqW/2, aqD/2], [aqW/2, aqD/2]].forEach(([fx, fz]) => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.14, aqH + 0.1, 0.14), frameMat);
+      pillar.position.set(fx, 0.55 + aqH * 0.5, fz);
+      aqGroup.add(pillar);
+    });
+
+    addBoxCollider(aqX, aqZ, aqW + 0.4, aqD + 0.4);
+
+    interactables.push({
+      id: 'aquarium',
+      x: aqX,
+      z: aqZ,
+      radius: 3.6,
+      worldPos: new THREE.Vector3(aqX, 3.3, aqZ),
+      getPrompt: () => ({ icon: '🐠', text: 'Release Fish' }),
+      interact: () => handleAquariumAction()
+    });
+
+    // ==========================================
+    // ZONE 3: OPEN KITCHEN PAVILION (Back-Right / North-East)
+    // ==========================================
+    const kitchenGroup = new THREE.Group();
+    scene.add(kitchenGroup);
+
+    // Tiled Kitchen Floor Deck (X: 4.5 to 14.5, Z: -11.8 to -3.6) -> Generous open walking space
+    const kFloor = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.22, 8.4), mat(0xfff3e0));
+    kFloor.position.set(9.5, 0.11, -7.7);
+    kFloor.receiveShadow = true;
+    kitchenGroup.add(kFloor);
+
+    // Checkerboard Accent Tiles
+    for (let ix = 0; ix < 5; ix++) {
+      for (let iz = 0; iz < 4; iz++) {
+        if ((ix + iz) % 2 === 0) {
+          const tile = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.03, 1.9), mat(0xffcc80));
+          tile.position.set(5.5 + ix * 2.0, 0.23, -10.7 + iz * 2.0);
+          tile.receiveShadow = true;
+          kitchenGroup.add(tile);
+        }
+      }
+    }
+
+    // Open Pergola Frame (Corner posts at back + high open beams — NEVER obscures interior!)
+    [[4.7, -11.6], [14.3, -11.6], [14.3, -3.8]].forEach(([px, pz]) => {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.6, 0.32), mat(0x8d6e63));
+      col.position.set(px, 1.9, pz);
+      col.castShadow = true;
+      kitchenGroup.add(col);
+    });
+    // Back Top Beam only (Camera side is completely open!)
+    const backBeam = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.28, 0.32), mat(0x6d4c41));
+    backBeam.position.set(9.5, 3.7, -11.6);
+    kitchenGroup.add(backBeam);
+
+    // --- Station 3A: Fish Crate (Left of Kitchen Row: X=6.0, Z=-10.2) ---
+    const crateX = 6.0, crateZ = -10.2;
+    const crateMesh = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.05, 1.4), mat(0x4fc3f7));
+    crateMesh.position.set(crateX, 0.65, crateZ);
+    crateMesh.castShadow = true;
+    crateMesh.receiveShadow = true;
+    kitchenGroup.add(crateMesh);
+
+    const iceTop = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 1.2), mat(0xe1f5fe));
+    iceTop.position.set(crateX, 1.18, crateZ);
+    kitchenGroup.add(iceTop);
+
+    // Decorative fish in crate
+    const crateFish = buildFishMesh(FISH_SPECIES[0], 0.75);
+    crateFish.position.set(crateX, 1.32, crateZ);
+    crateFish.rotation.y = 0.4;
+    kitchenGroup.add(crateFish);
+
+    addBoxCollider(crateX, crateZ, 1.8, 1.5);
+    interactables.push({
+      id: 'crate',
+      x: crateX,
+      z: crateZ,
+      radius: 2.3,
+      worldPos: new THREE.Vector3(crateX, 2.1, crateZ),
+      getPrompt: () => ({ icon: '🐟', text: 'Grab Fish' }),
+      interact: () => handleCrateAction()
+    });
+
+    // --- Station 3B: Stove & 3D Pot (Center of Kitchen Row: X=9.5, Z=-10.2) ---
+    const stoveX = 9.5, stoveZ = -10.2;
+    const stoveBase = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.1, 1.5), mat(0x455a64));
+    stoveBase.position.set(stoveX, 0.68, stoveZ);
+    stoveBase.castShadow = true;
+    stoveBase.receiveShadow = true;
+    kitchenGroup.add(stoveBase);
+
+    const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 16), mat(0xff5722));
+    burner.position.set(stoveX, 1.25, stoveZ);
+    kitchenGroup.add(burner);
+
+    // 3D Cooking Pot
+    const potGroup = new THREE.Group();
+    potGroup.position.set(stoveX, 1.28, stoveZ);
+    const potBody = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.52, 0.68, 16), mat(0xb0bec5, 0.35, 0.5));
+    potBody.position.y = 0.34;
+    potBody.castShadow = true;
+    potGroup.add(potBody);
+
+    const potBroth = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 16), mat(0x29b6f6, 0.2));
+    potBroth.position.y = 0.58;
+    potGroup.add(potBroth);
+
+    const potFoodMesh = buildFishMesh(FISH_SPECIES[0], 0.72);
+    potFoodMesh.position.y = 0.62;
+    potFoodMesh.visible = false;
+    potGroup.add(potFoodMesh);
+
+    kitchenGroup.add(potGroup);
+
+    addBoxCollider(stoveX, stoveZ, 2.0, 1.6);
+    interactables.push({
+      id: 'stove',
+      x: stoveX,
+      z: stoveZ,
+      radius: 2.3,
+      worldPos: new THREE.Vector3(stoveX, 2.5, stoveZ),
+      getPrompt: () => {
+        if (!state.cooking.hasFish) return { icon: '🍳', text: 'Cook Fish' };
+        if (state.heldItem && state.heldItem.type === 'spice' && !state.cooking.spiced) {
+          return { icon: '✨', text: 'Add Spice' };
+        }
+        return { icon: '🍲', text: 'Take Dish' };
+      },
+      interact: () => handleStoveAction()
+    });
+
+    // --- Station 3C: Spice Rack (Right of Kitchen Row: X=13.0, Z=-10.2) ---
+    const spiceX = 13.0, spiceZ = -10.2;
+    const spiceCounter = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.1, 1.4), mat(0x8d6e63));
+    spiceCounter.position.set(spiceX, 0.68, spiceZ);
+    spiceCounter.castShadow = true;
+    spiceCounter.receiveShadow = true;
+    kitchenGroup.add(spiceCounter);
+
+    // Colorful 3D Spice Jars
+    [[-0.4, 0xff5252], [0, 0xffca28], [0.4, 0x66bb6a]].forEach(([ox, col]) => {
+      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.42, 10), mat(col));
+      jar.position.set(spiceX + ox, 1.44, spiceZ);
+      jar.castShadow = true;
+      kitchenGroup.add(jar);
+    });
+
+    addBoxCollider(spiceX, spiceZ, 1.8, 1.5);
+    interactables.push({
+      id: 'spice',
+      x: spiceX,
+      z: spiceZ,
+      radius: 2.3,
+      worldPos: new THREE.Vector3(spiceX, 2.2, spiceZ),
+      getPrompt: () => ({ icon: '🌿', text: 'Grab Spice' }),
+      interact: () => handleSpiceAction()
+    });
+
+    // --- Station 3D: Serving Counter (Front-Right of Kitchen: X=12.8, Z=-5.4) ---
+    const serveX = 12.8, serveZ = -5.4;
+    const serveTable = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.05, 2.2), mat(0xffca28));
+    serveTable.position.set(serveX, 0.65, serveZ);
+    serveTable.castShadow = true;
+    serveTable.receiveShadow = true;
+    kitchenGroup.add(serveTable);
+
+    const serveTop = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 2.3), mat(0xffffff));
+    serveTop.position.set(serveX, 1.2, serveZ);
+    kitchenGroup.add(serveTop);
+
+    // Bell icon prop on Serving Counter
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), mat(0xffb300, 0.2, 0.6));
+    bell.position.set(serveX, 1.38, serveZ + 0.65);
+    kitchenGroup.add(bell);
+
+    addBoxCollider(serveX, serveZ, 1.9, 2.3);
+    interactables.push({
+      id: 'serve',
+      x: serveX,
+      z: serveZ,
+      radius: 2.4,
+      worldPos: new THREE.Vector3(serveX, 2.2, serveZ),
+      getPrompt: () => ({ icon: '🍽️', text: 'Serve Dish' }),
+      interact: () => handleServeAction()
+    });
+
+    // ==========================================
+    // UPGRADE STAND ALONG PATH (X: -5.2, Z: -5.8)
+    // ==========================================
+    const upgX = -5.2, upgZ = -5.8;
+    const upgStand = new THREE.Group();
+    upgStand.position.set(upgX, 0.1, upgZ);
+    scene.add(upgStand);
+
+    const upgDesk = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.05, 1.2), mat(0xab47bc));
+    upgDesk.position.y = 0.52;
+    upgDesk.castShadow = true;
+    upgStand.add(upgDesk);
+
+    const upgSign = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 0.16), mat(0xffeb3b));
+    upgSign.position.set(0, 1.65, -0.35);
+    upgSign.castShadow = true;
+    upgStand.add(upgSign);
+
+    [[-0.65, -0.35], [0.65, -0.35]].forEach(([px, pz]) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.8, 8), mat(0x5d4037));
+      pole.position.set(px, 0.9, pz);
+      upgStand.add(pole);
+    });
+
+    addBoxCollider(upgX, upgZ, 1.9, 1.3);
+    interactables.push({
+      id: 'upgrade',
+      x: upgX,
+      z: upgZ,
+      radius: 2.4,
+      worldPos: new THREE.Vector3(upgX, 2.4, upgZ),
+      getPrompt: () => ({ icon: '⬆️', text: 'Upgrades' }),
+      interact: () => openUpgradePopover()
+    });
+
+    // ==========================================
+    // PERIMETER PALM TREES & ROCKS (OUTER CORNERS ONLY - NEVER BLOCK CAMERA)
+    // ==========================================
+    const palmCrowns = [];
+    function createPalmTree(x, z, scale = 1.0) {
+      const tree = new THREE.Group();
+      tree.position.set(x, 0.1, z);
+      tree.scale.setScalar(scale);
+
+      for (let i = 0; i < 5; i++) {
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.22 - i * 0.02, 0.28 - i * 0.02, 0.85, 7), mat(0x8d6e63));
+        seg.position.set(Math.sin(i * 0.25) * 0.25, 0.4 + i * 0.78, 0);
+        seg.rotation.z = -0.08 * i;
+        seg.castShadow = true;
+        tree.add(seg);
+      }
+
+      const crown = new THREE.Group();
+      crown.position.set(0.6, 4.1, 0);
+      for (let a = 0; a < 6; a++) {
+        const frond = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.55), mat(0x43a047));
+        frond.position.set(Math.cos((a * Math.PI) / 3) * 0.9, -0.1, Math.sin((a * Math.PI) / 3) * 0.9);
+        frond.rotation.y = -(a * Math.PI) / 3;
+        frond.rotation.z = -0.35;
+        frond.castShadow = true;
+        crown.add(frond);
+      }
+      tree.add(crown);
+      palmCrowns.push(crown);
+      scene.add(tree);
+      addBoxCollider(x, z, 0.9, 0.9);
+    }
+
+    // Placed strictly on North-West and outer North edges so South-West camera is 100% clear
+    createPalmTree(-11.5, -10.8, 1.05);
+    createPalmTree(-11.8, -2.5, 0.92);
+    createPalmTree(1.8, -11.5, 0.98);
+    createPalmTree(14.2, 5.5, 0.9);
+
+    // Smooth coastal rocks on far edges
+    [[-12.2, 4.5, 0.8], [13.5, 7.8, 0.95], [-1.5, -11.8, 0.75]].forEach(([rx, rz, rs]) => {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), mat(0x90a4ae));
+      rock.position.set(rx, 0.35, rz);
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      scene.add(rock);
+      addBoxCollider(rx, rz, rs * 1.4, rs * 1.4);
+    });
+
+    // ==========================================
+    // 6. ROBLOX-STYLE BLOCKY FISHERMAN CHARACTER
+    // ==========================================
+    function buildFishMesh(species, scale = 1.0) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.36, 0.28), mat(species.color));
+      body.castShadow = true;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.38, 0.3), mat(species.stripe));
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.32, 4), mat(species.color));
+      tail.rotation.z = Math.PI / 2;
+      tail.position.x = -0.42;
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.31), mat(0x212121));
+      eye.position.set(0.18, 0.06, 0);
+      g.add(body, stripe, tail, eye);
+      g.scale.setScalar(scale);
+      return g;
+    }
+
+    const player = {
+      group: new THREE.Group(),
+      pos: new THREE.Vector3(-2.5, 0.1, 3.0),
+      targetPos: null,
+      pendingInteract: null,
+      rotY: Math.PI * 0.25,
+      walkCycle: 0,
+      actionAnim: 0
+    };
+
+    // Roblox Blocky Parts
+    const skinMat = mat(0xffcc80);
+    const shirtMat = mat(0x29b6f6);
+    const shortsMat = mat(0x37474f);
+    const hatMat = mat(0xffca28);
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.95, 0.48), shirtMat);
+    torso.position.y = 1.25;
+    torso.castShadow = true;
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.68, 0.68), skinMat);
+    head.position.y = 2.1;
+    head.castShadow = true;
+
+    // Friendly Eyes & Smile
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.05), mat(0x263238));
+    eyeL.position.set(-0.16, 2.14, 0.35);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.16;
+
+    // Bucket Hat
+    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.68, 0.1, 14), hatMat);
+    hatBrim.position.y = 2.46;
+    hatBrim.castShadow = true;
+    const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.46, 0.34, 14), hatMat);
+    hatTop.position.y = 2.64;
+    hatTop.castShadow = true;
+
+    // Articulated Limbs (Pivot at shoulders/hips)
+    const leftArmPivot = new THREE.Group();
+    leftArmPivot.position.set(-0.62, 1.65, 0);
+    const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.85, 0.34), skinMat);
+    leftArm.position.y = -0.35;
+    leftArm.castShadow = true;
+    leftArmPivot.add(leftArm);
+
+    const rightArmPivot = new THREE.Group();
+    rightArmPivot.position.set(0.62, 1.65, 0);
+    const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.85, 0.34), skinMat);
+    rightArm.position.y = -0.35;
+    rightArm.castShadow = true;
+    rightArmPivot.add(rightArm);
+
+    // Fishing Rod attached to Right Hand
+    const rodGroup = new THREE.Group();
+    rodGroup.position.set(0, -0.72, 0.15);
+    const rodPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 2.4, 8), mat(0x8d6e63));
+    rodPole.rotation.x = Math.PI * 0.32;
+    rodPole.position.set(0, 0.55, 0.95);
+    rodPole.castShadow = true;
+    rodGroup.add(rodPole);
+    const rodTipMarker = new THREE.Object3D();
+    rodTipMarker.position.set(0, 1.18, 1.95);
+    rodGroup.add(rodTipMarker);
+    rodGroup.visible = false;
+    rightArmPivot.add(rodGroup);
+
+    // Held Item Container in front of player's hands
+    const heldContainer = new THREE.Group();
+    heldContainer.position.set(0, 1.25, 0.68);
+    player.group.add(heldContainer);
+
+    const leftLegPivot = new THREE.Group();
+    leftLegPivot.position.set(-0.23, 0.78, 0);
+    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.78, 0.38), shortsMat);
+    leftLeg.position.y = -0.39;
+    leftLeg.castShadow = true;
+    leftLegPivot.add(leftLeg);
+
+    const rightLegPivot = new THREE.Group();
+    rightLegPivot.position.set(0.23, 0.78, 0);
+    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.78, 0.38), shortsMat);
+    rightLeg.position.y = -0.39;
+    rightLeg.castShadow = true;
+    rightLegPivot.add(rightLeg);
+
+    player.group.add(torso, head, eyeL, eyeR, hatBrim, hatTop, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot);
+    player.group.position.copy(player.pos);
+    scene.add(player.group);
+
+    // Glowing Ground Target Ring for Click-to-Move
+    const targetRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.35, 0.55, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffeb3b, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    targetRing.rotation.x = -Math.PI / 2;
+    targetRing.position.y = 0.25;
+    targetRing.visible = false;
+    scene.add(targetRing);
+
+    // ==========================================
+    // 7. VISUAL PARTICLES & FLOATING TOASTS
+    // ==========================================
+    function spawnParticles(pos, color, count = 10, rise = true) {
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, 0.16, 0.16),
+          new THREE.MeshBasicMaterial({ color })
+        );
+        mesh.position.copy(pos);
+        mesh.position.x += (Math.random() - 0.5) * 0.6;
+        mesh.position.z += (Math.random() - 0.5) * 0.6;
+        scene.add(mesh);
+        state.particles.push({
+          mesh,
+          vel: new THREE.Vector3(
+            (Math.random() - 0.5) * 2.2,
+            rise ? 1.8 + Math.random() * 2.0 : 0.8 + Math.random() * 1.2,
+            (Math.random() - 0.5) * 2.2
+          ),
+          life: 0.7 + Math.random() * 0.4
+        });
+      }
+    }
+
+    function showToast(worldPos, text, color = '#ffb300') {
+      const vec = worldPos.clone().project(camera);
+      const x = (vec.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-(vec.y * 0.5) + 0.5) * window.innerHeight;
+      const el = document.createElement('div');
+      el.className = 'floating-toast';
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.color = color;
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1100);
+    }
+
+    // ==========================================
+    // 8. GAMEPLAY MECHANICS (FISHING, AQUARIUM, COOKING, UPGRADES)
+    // ==========================================
+    function setHeldItem(item) {
+      state.heldItem = item;
+      while (heldContainer.children.length > 0) {
+        heldContainer.remove(heldContainer.children[0]);
+      }
+      const handPill = document.getElementById('hud-hand');
+      const handIcon = document.getElementById('hand-icon');
+
+      if (!item) {
+        handPill.style.display = 'none';
+        return;
+      }
+
+      handPill.style.display = 'flex';
+      if (item.type === 'fish') {
+        handIcon.textContent = item.species.emoji;
+        heldContainer.add(buildFishMesh(item.species, 0.85));
+      } else if (item.type === 'spice') {
+        handIcon.textContent = '🌿';
+        const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.45, 10), mat(0x66bb6a));
+        heldContainer.add(jar);
+      } else if (item.type === 'dish') {
+        handIcon.textContent = item.burned ? '💨' : '🍲';
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.1, 14), mat(0xffffff));
+        const meal = buildFishMesh(item.species, 0.75);
+        meal.position.y = 0.16;
+        if (item.burned) meal.traverse(c => { if (c.material) c.material = mat(0x263238); });
+        plate.add(meal);
+        heldContainer.add(plate);
+      }
+    }
+
+    function updateHUD() {
+      document.getElementById('coin-val').textContent = state.coins;
+      document.getElementById('fish-val').textContent = state.fishInventory.length;
+      document.getElementById('marker-aquarium').textContent = `🐠 ${state.aquariumFish.length}/8`;
+      document.getElementById('rod-lvl').textContent = state.rodLevel;
+      document.getElementById('boot-lvl').textContent = state.bootLevel;
+
+      const rodCost = state.rodLevel * 40;
+      const bootCost = state.bootLevel * 35;
+      const btnRod = document.getElementById('buy-rod');
+      const btnBoot = document.getElementById('buy-boot');
+      btnRod.textContent = `🪙 ${rodCost}G`;
+      btnBoot.textContent = `🪙 ${bootCost}G`;
+      btnRod.disabled = state.coins < rodCost;
+      btnBoot.disabled = state.coins < bootCost;
+    }
+
+    function pickRandomFish() {
+      const bonus = (state.rodLevel - 1) * 10;
+      const weights = FISH_SPECIES.map((f, idx) => idx === 0 ? Math.max(20, f.weight - bonus) : f.weight + bonus * 0.4);
+      const total = weights.reduce((a, b) => a + b, 0);
+      let r = Math.random() * total;
+      for (let i = 0; i < FISH_SPECIES.length; i++) {
+        if (r < weights[i]) return FISH_SPECIES[i];
+        r -= weights[i];
+      }
+      return FISH_SPECIES[0];
+    }
+
+    // --- Fishing at Dock ---
+    function handleFishingAction() {
+      if (state.heldItem) {
+        showToast(player.pos.clone().add(new THREE.Vector3(0, 2.8, 0)), 'Hands Full!', '#ff5252');
+        return;
+      }
+
+      if (!state.fishing.active) {
+        // Cast Line into ocean south of dock
+        state.fishing.active = true;
+        state.fishing.phase = 'waiting';
+        state.fishing.timer = Math.max(1.2, 3.6 - state.rodLevel * 0.55) + Math.random() * 1.4;
+        state.fishing.bobberPos.set(player.pos.x + (Math.random() - 0.5) * 1.4, -0.45, 15.8);
+        player.rotY = 0; // Face open ocean (+Z)
+        rodGroup.visible = true;
+        bobberGroup.visible = true;
+        bobberGroup.position.copy(state.fishing.bobberPos);
+        fishingLine.visible = true;
+        rippleRing.visible = true;
+        rippleRing.position.set(state.fishing.bobberPos.x, -0.42, state.fishing.bobberPos.z);
+        player.actionAnim = 0.4;
+        sfx.splash();
+        spawnParticles(state.fishing.bobberPos, 0xe1f5fe, 10);
+      } else if (state.fishing.phase === 'bite') {
+        // Catch Fish!
+        const caught = pickRandomFish();
+        state.fishInventory.push(caught);
+        setHeldItem({ type: 'fish', species: caught });
+        cancelFishing();
+        player.actionAnim = 0.5;
+        sfx.catchFish();
+        spawnParticles(player.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), caught.color, 14);
+        showToast(player.pos.clone().add(new THREE.Vector3(0, 2.9, 0)), `${caught.emoji} +1 ${caught.name}!`, '#4caf50');
+        updateHUD();
+      } else {
+        // Pulled too early
+        cancelFishing();
+        sfx.splash();
+      }
+    }
+
+    function cancelFishing() {
+      state.fishing.active = false;
+      state.fishing.phase = 'idle';
+      rodGroup.visible = false;
+      bobberGroup.visible = false;
+      fishingLine.visible = false;
+      rippleRing.visible = false;
+      document.getElementById('marker-player').style.display = 'none';
+    }
+
+    // --- 3D Aquarium Tank ---
+    function handleAquariumAction() {
+      if (state.aquariumFish.length >= 8) {
+        showToast(new THREE.Vector3(aqX, 3.2, aqZ), 'Tank Full (8/8)', '#ffca28');
+        return;
+      }
+
+      let speciesToAdd = null;
+      if (state.heldItem && state.heldItem.type === 'fish') {
+        speciesToAdd = state.heldItem.species;
+        setHeldItem(null);
+        // Remove 1 matching from inventory if present
+        const idx = state.fishInventory.indexOf(speciesToAdd);
+        if (idx > -1) state.fishInventory.splice(idx, 1);
+      } else if (state.fishInventory.length > 0) {
+        speciesToAdd = state.fishInventory.pop();
+      }
+
+      if (!speciesToAdd) {
+        showToast(new THREE.Vector3(aqX, 3.2, aqZ), 'Catch a Fish First!', '#29b6f6');
+        return;
+      }
+
+      const mesh = buildFishMesh(speciesToAdd, 0.72);
+      const angle = Math.random() * Math.PI * 2;
+      mesh.position.set(
+        aqX + (Math.random() - 0.5) * 2.4,
+        1.1 + Math.random() * 1.3,
+        aqZ + (Math.random() - 0.5) * 1.8
+      );
+      scene.add(mesh);
+
+      state.aquariumFish.push({
+        mesh,
+        species: speciesToAdd,
+        angle,
+        speed: 0.9 + Math.random() * 0.6,
+        yBase: mesh.position.y,
+        phase: Math.random() * 6.28,
+        coinTimer: 4 + Math.random() * 4
+      });
+
+      sfx.splash();
+      spawnParticles(mesh.position, 0x80deea, 10);
+      showToast(new THREE.Vector3(aqX, 3.3, aqZ), `${speciesToAdd.emoji} Added!`, '#29b6f6');
+      updateHUD();
+    }
+
+    function spawnAquariumCoin(fishObj) {
+      if (state.aquariumCoins.length >= 10) return;
+      const coinMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.28, 0.09, 14),
+        mat(0xffca28, 0.25, 0.6)
+      );
+      coinMesh.rotation.x = Math.PI / 2;
+      const sideAngle = Math.random() * Math.PI * 2;
+      coinMesh.position.set(
+        aqX + Math.cos(sideAngle) * 3.1,
+        0.55,
+        aqZ + Math.sin(sideAngle) * 2.6
+      );
+      coinMesh.castShadow = true;
+      scene.add(coinMesh);
+      state.aquariumCoins.push({
+        mesh: coinMesh,
+        value: Math.round(fishObj.species.value * 0.35)
+      });
+    }
+
+    // --- Open Kitchen Stations ---
+    function handleCrateAction() {
+      if (state.heldItem && state.heldItem.type === 'fish') {
+        showToast(new THREE.Vector3(crateX, 2.2, crateZ), 'Already Holding Fish', '#29b6f6');
+        return;
+      }
+      if (state.heldItem) {
+        showToast(new THREE.Vector3(crateX, 2.2, crateZ), 'Hands Full!', '#ff5252');
+        return;
+      }
+      const species = state.fishInventory.length > 0 ? state.fishInventory[0] : FISH_SPECIES[0];
+      setHeldItem({ type: 'fish', species });
+      sfx.step();
+      spawnParticles(new THREE.Vector3(crateX, 1.4, crateZ), 0x81d4fa, 8);
+    }
+
+    function handleStoveAction() {
+      const c = state.cooking;
+
+      // Case 1: Put fish into empty pot
+      if (!c.hasFish) {
+        let species = null;
+        if (state.heldItem && state.heldItem.type === 'fish') {
+          species = state.heldItem.species;
+          setHeldItem(null);
+          const idx = state.fishInventory.indexOf(species);
+          if (idx > -1) state.fishInventory.splice(idx, 1);
+          updateHUD();
+        } else if (state.fishInventory.length > 0) {
+          species = state.fishInventory.pop();
+          updateHUD();
+        } else {
+          showToast(new THREE.Vector3(stoveX, 2.4, stoveZ), 'Need Fish!', '#ff7043');
+          return;
+        }
+
+        c.hasFish = true;
+        c.species = species;
+        c.spiced = false;
+        c.progress = 0;
+        c.burned = false;
+        potFoodMesh.visible = true;
+        potBroth.material.color.setHex(0xffb74d);
+        player.actionAnim = 0.35;
+        sfx.sizzle();
+        spawnParticles(new THREE.Vector3(stoveX, 2.0, stoveZ), 0xffffff, 10);
+        return;
+      }
+
+      // Case 2: Toss spice onto cooking pot
+      if (state.heldItem && state.heldItem.type === 'spice' && !c.spiced && !c.burned) {
+        c.spiced = true;
+        setHeldItem(null);
+        potBroth.material.color.setHex(0xff7043);
+        player.actionAnim = 0.4;
+        sfx.spiceSparkle();
+        spawnParticles(new THREE.Vector3(stoveX, 2.1, stoveZ), 0xffeb3b, 16);
+        showToast(new THREE.Vector3(stoveX, 2.7, stoveZ), '✨ Spiced (2x)!', '#ffca28');
+        return;
+      }
+
+      // Case 3: Lift cooked/burned dish from pot
+      if (state.heldItem) {
+        showToast(new THREE.Vector3(stoveX, 2.4, stoveZ), 'Hands Full!', '#ff5252');
+        return;
+      }
+
+      if (c.progress < 55 && !c.burned) {
+        showToast(new THREE.Vector3(stoveX, 2.5, stoveZ), 'Still Cooking...', '#4fc3f7');
+        return;
+      }
+
+      setHeldItem({
+        type: 'dish',
+        species: c.species,
+        spiced: c.spiced,
+        burned: c.burned
+      });
+      c.hasFish = false;
+      c.progress = 0;
+      potFoodMesh.visible = false;
+      potBroth.material.color.setHex(0x29b6f6);
+      document.getElementById('cook-bar-wrap').style.display = 'none';
+      player.actionAnim = 0.35;
+      sfx.step();
+    }
+
+    function handleSpiceAction() {
+      if (state.heldItem && state.heldItem.type !== 'spice') {
+        showToast(new THREE.Vector3(spiceX, 2.2, spiceZ), 'Hands Full!', '#ff5252');
+        return;
+      }
+      setHeldItem({ type: 'spice' });
+      sfx.spiceSparkle();
+      spawnParticles(new THREE.Vector3(spiceX, 1.6, spiceZ), 0x66bb6a, 8);
+    }
+
+    function handleServeAction() {
+      if (!state.heldItem || state.heldItem.type !== 'dish') {
+        showToast(new THREE.Vector3(serveX, 2.2, serveZ), 'Bring Cooked Dish!', '#ffca28');
+        return;
+      }
+
+      const dish = state.heldItem;
+      setHeldItem(null);
+
+      if (dish.burned) {
+        sfx.burn();
+        spawnParticles(new THREE.Vector3(serveX, 1.6, serveZ), 0x455a64, 12);
+        showToast(new THREE.Vector3(serveX, 2.4, serveZ), 'Burned! +5G', '#90a4ae');
+        state.coins += 5;
+      } else {
+        const reward = dish.species.value * (dish.spiced ? 2 : 1);
+        state.coins += reward;
+        sfx.coin();
+        spawnParticles(new THREE.Vector3(serveX, 1.7, serveZ), 0xffd54f, 18);
+        showToast(new THREE.Vector3(serveX, 2.5, serveZ), `+${reward}G!`, '#ffd54f');
+        const coinPill = document.getElementById('hud-coins');
+        coinPill.classList.add('pop');
+        setTimeout(() => coinPill.classList.remove('pop'), 180);
+      }
+      updateHUD();
+    }
+
+    // --- Upgrade Popover Controls ---
+    const upgPopover = document.getElementById('upgrade-popover');
+    function openUpgradePopover() {
+      updateHUD();
+      upgPopover.classList.add('open');
+    }
+    document.getElementById('upg-close').addEventListener('click', () => upgPopover.classList.remove('open'));
+
+    document.getElementById('buy-rod').addEventListener('click', () => {
+      const cost = state.rodLevel * 40;
+      if (state.coins >= cost) {
+        state.coins -= cost;
+        state.rodLevel++;
+        sfx.upgrade();
+        spawnParticles(new THREE.Vector3(upgX, 1.8, upgZ), 0xffeb3b, 16);
+        updateHUD();
+      }
+    });
+
+    document.getElementById('buy-boot').addEventListener('click', () => {
+      const cost = state.bootLevel * 35;
+      if (state.coins >= cost) {
+        state.coins -= cost;
+        state.bootLevel++;
+        sfx.upgrade();
+        spawnParticles(new THREE.Vector3(upgX, 1.8, upgZ), 0x80deea, 16);
+        updateHUD();
+      }
+    });
+
+    // ==========================================
+    // 9. INPUT HANDLING (WASD/ARROWS + CLICK-TO-MOVE/INTERACT + CAMERA ORBIT)
+    // ==========================================
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'Space' || e.code === 'KeyE') {
+        if (nearestInteractable) {
+          nearestInteractable.interact();
+        } else if (player.pos.z > 10.5) {
+          handleFishingAction();
+        }
+      }
+      if (e.code === 'Escape') upgPopover.classList.remove('open');
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.15);
+
+    let isDraggingCam = false;
+    let dragStart = { x: 0, y: 0 };
+    let pointerDownPos = { x: 0, y: 0 };
+
+    canvas.addEventListener('pointerdown', (e) => {
+      sfx.init();
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      if (e.button === 2 || e.shiftKey) {
+        isDraggingCam = true;
+        dragStart = { x: e.clientX, y: e.clientY };
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (isDraggingCam) {
+        const dx = e.clientX - dragStart.x;
+        camYaw -= dx * 0.007;
+        camYaw = THREE.MathUtils.clamp(camYaw, -0.85, 0.85);
+        dragStart = { x: e.clientX, y: e.clientY };
+      }
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      if (isDraggingCam) {
+        isDraggingCam = false;
+        return;
+      }
+      const distMoved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (distMoved > 8) return;
+
+      if (upgPopover.classList.contains('open')) {
+        upgPopover.classList.remove('open');
+        return;
+      }
+
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      // 1. Check if clicked a floating Aquarium Coin directly
+      for (let i = state.aquariumCoins.length - 1; i >= 0; i--) {
+        const c = state.aquariumCoins[i];
+        const hits = raycaster.intersectObject(c.mesh);
+        if (hits.length > 0) {
+          collectAquariumCoin(i);
+          return;
+        }
+      }
+
+      // 2. Intersect ground plane
+      const hitPt = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(groundPlane, hitPt)) {
+        // Did user click the ocean near the dock to fish?
+        if (hitPt.z > 13.5 && hitPt.x > -13 && hitPt.x < -4) {
+          if (player.pos.distanceTo(new THREE.Vector3(-8.5, 0.1, 13.0)) < 3.4) {
+            handleFishingAction();
+          } else {
+            player.targetPos = new THREE.Vector3(-8.5, 0.1, 13.0);
+            player.pendingInteract = interactables.find(it => it.id === 'dock');
+            showTargetRing(player.targetPos);
+          }
+          return;
+        }
+
+        // Did user click near an interactive station?
+        let clickedStation = null;
+        for (const it of interactables) {
+          if (Math.hypot(hitPt.x - it.x, hitPt.z - it.z) < 2.2) {
+            clickedStation = it;
+            break;
+          }
+        }
+
+        if (clickedStation) {
+          const distToPlayer = Math.hypot(player.pos.x - clickedStation.x, player.pos.z - clickedStation.z);
+          if (distToPlayer <= clickedStation.radius) {
+            clickedStation.interact();
+          } else {
+            // Walk to a safe point right in front of the station
+            const approach = new THREE.Vector3(clickedStation.x, 0.1, clickedStation.z);
+            if (clickedStation.id === 'aquarium') approach.z += 2.6;
+            else if (clickedStation.id === 'serve') approach.x -= 1.6;
+            else approach.z += 1.65;
+
+            player.targetPos = approach;
+            player.pendingInteract = clickedStation;
+            showTargetRing(approach);
+          }
+          return;
+        }
+
+        // Otherwise walk to clicked ground point
+        if (state.fishing.active) cancelFishing();
+        player.targetPos = new THREE.Vector3(hitPt.x, 0.1, hitPt.z);
+        player.pendingInteract = null;
+        showTargetRing(player.targetPos);
+      }
+    });
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    canvas.addEventListener('wheel', (e) => {
+      camZoom = THREE.MathUtils.clamp(camZoom + e.deltaY * 0.0008, 0.72, 1.35);
+    }, { passive: true });
+
+    function showTargetRing(pos) {
+      targetRing.position.set(pos.x, 0.24, pos.z);
+      targetRing.visible = true;
+    }
+
+    document.getElementById('action-pill').addEventListener('click', () => {
+      if (nearestInteractable) nearestInteractable.interact();
+    });
+
+    document.getElementById('btn-cam').addEventListener('click', () => {
+      camYaw = 0;
+      camZoom = 1.0;
+    });
+
+    document.getElementById('btn-audio').addEventListener('click', (e) => {
+      sfx.muted = !sfx.muted;
+      e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+    });
+
+    function collectAquariumCoin(idx) {
+      const c = state.aquariumCoins[idx];
+      state.coins += c.value;
+      sfx.coin();
+      spawnParticles(c.mesh.position, 0xffd54f, 10);
+      showToast(c.mesh.position.clone().add(new THREE.Vector3(0, 1.0, 0)), `+${c.value}G`, '#ffd54f');
+      scene.remove(c.mesh);
+      state.aquariumCoins.splice(idx, 1);
+      updateHUD();
+    }
+
+    // ==========================================
+    // 10. DIEGETIC UI PROJECTION HELPER
+    // ==========================================
+    const diegeticBindings = [
+      { el: document.getElementById('marker-dock'), pos: new THREE.Vector3(-8.5, 1.8, 13.8) },
+      { el: document.getElementById('marker-aquarium'), pos: new THREE.Vector3(aqX, 3.4, aqZ) },
+      { el: document.getElementById('marker-crate'), pos: new THREE.Vector3(crateX, 2.2, crateZ) },
+      { el: document.getElementById('marker-stove'), pos: new THREE.Vector3(stoveX, 2.6, stoveZ) },
+      { el: document.getElementById('marker-spice'), pos: new THREE.Vector3(spiceX, 2.2, spiceZ) },
+      { el: document.getElementById('marker-serve'), pos: new THREE.Vector3(serveX, 2.2, serveZ) },
+      { el: document.getElementById('marker-upgrade'), pos: new THREE.Vector3(upgX, 2.5, upgZ) }
+    ];
+
+    function projectToScreen(worldPos, el) {
+      const v = worldPos.clone().project(camera);
+      if (v.z > 1) {
+        el.style.display = 'none';
+        return;
+      }
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-(v.y * 0.5) + 0.5) * window.innerHeight;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+    }
+
+    // ==========================================
+    // 11. MAIN SIMULATION & ANIMATION LOOP
+    // ==========================================
+    let nearestInteractable = null;
+    let stepSoundTimer = 0;
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // 1. Gentle Low-Poly Ocean Waves
+      const posAttr = oceanGeo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const vx = posAttr.getX(i);
+        const vz = posAttr.getZ(i);
+        const wave = Math.sin(vx * 0.35 + elapsed * 1.8) * 0.14 + Math.cos(vz * 0.35 + elapsed * 1.4) * 0.14;
+        posAttr.setY(i, oceanBaseY[i] + wave);
+      }
+      posAttr.needsUpdate = true;
+      oceanGeo.computeVertexNormals();
+
+      // 2. Palm Crown Gentle Sway
+      palmCrowns.forEach((crown, i) => {
+        crown.rotation.z = Math.sin(elapsed * 1.5 + i) * 0.05;
+        crown.rotation.x = Math.cos(elapsed * 1.2 + i) * 0.04;
+      });
+
+      // 3. Player Movement (Keyboard WASD/Arrows OR Click Target)
+      const moveSpeed = 5.4 + (state.bootLevel - 1) * 0.85;
+      let moveX = 0, moveZ = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) moveZ -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) moveZ += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+
+      let isMoving = false;
+      if (moveX !== 0 || moveZ !== 0) {
+        if (state.fishing.active) cancelFishing();
+        player.targetPos = null;
+        player.pendingInteract = null;
+        targetRing.visible = false;
+
+        // Rotate input relative to camera yaw
+        const angle = Math.atan2(moveX, moveZ) + camYaw;
+        player.pos.x += Math.sin(angle) * moveSpeed * dt;
+        player.pos.z += Math.cos(angle) * moveSpeed * dt;
+        player.rotY = angle;
+        isMoving = true;
+      } else if (player.targetPos) {
+        const dx = player.targetPos.x - player.pos.x;
+        const dz = player.targetPos.z - player.pos.z;
+        const dist = Math.hypot(dx, dz);
+
+        if (dist > 0.18) {
+          const angle = Math.atan2(dx, dz);
+          player.pos.x += Math.sin(angle) * moveSpeed * dt;
+          player.pos.z += Math.cos(angle) * moveSpeed * dt;
+          player.rotY = angle;
+          isMoving = true;
+        } else {
+          player.targetPos = null;
+          targetRing.visible = false;
+          if (player.pendingInteract) {
+            const act = player.pendingInteract;
+            player.pendingInteract = null;
+            act.interact();
+          }
+        }
+      }
+
+      resolveCollisions(player.pos);
+      player.group.position.copy(player.pos);
+
+      // Smoothly interpolate character rotation
+      let rotDiff = player.rotY - player.group.rotation.y;
+      while (rotDiff > Math.PI) rotDiff -= Math.PI * 2;
+      while (rotDiff < -Math.PI) rotDiff += Math.PI * 2;
+      player.group.rotation.y += rotDiff * 14 * dt;
+
+      // 4. Roblox Blocky Character Procedural Animations
+      if (isMoving) {
+        player.walkCycle += dt * (11 + state.bootLevel * 1.2);
+        const swing = Math.sin(player.walkCycle) * 0.65;
+        leftLegPivot.rotation.x = swing;
+        rightLegPivot.rotation.x = -swing;
+        leftArmPivot.rotation.x = state.heldItem ? -0.95 : -swing * 0.85;
+        rightArmPivot.rotation.x = state.heldItem ? -0.95 : swing * 0.85;
+        torso.position.y = 1.25 + Math.abs(Math.cos(player.walkCycle)) * 0.07;
+
+        stepSoundTimer -= dt;
+        if (stepSoundTimer <= 0) {
+          sfx.step();
+          stepSoundTimer = 0.28;
+        }
+      } else {
+        leftLegPivot.rotation.x *= 0.8;
+        rightLegPivot.rotation.x *= 0.8;
+        if (state.fishing.active) {
+          rightArmPivot.rotation.x = -0.85 + Math.sin(elapsed * 3) * 0.05;
+          leftArmPivot.rotation.x *= 0.85;
+        } else if (state.heldItem) {
+          leftArmPivot.rotation.x = -0.95;
+          rightArmPivot.rotation.x = -0.95;
+        } else {
+          leftArmPivot.rotation.x = Math.sin(elapsed * 2) * 0.05;
+          rightArmPivot.rotation.x = -Math.sin(elapsed * 2) * 0.05;
+        }
+      }
+
+      if (player.actionAnim > 0) {
+        player.actionAnim -= dt;
+        rightArmPivot.rotation.x = -1.4 * Math.sin((player.actionAnim / 0.5) * Math.PI);
+      }
+
+      // 5. Fishing Loop Update
+      if (state.fishing.active) {
+        const tipWorld = new THREE.Vector3();
+        rodTipMarker.getWorldPosition(tipWorld);
+        fishingLine.geometry.setFromPoints([tipWorld, bobberGroup.position]);
+
+        if (state.fishing.phase === 'waiting') {
+          bobberGroup.position.y = -0.45 + Math.sin(elapsed * 4) * 0.06;
+          rippleRing.scale.setScalar(1 + Math.sin(elapsed * 4) * 0.25);
+          state.fishing.timer -= dt;
+          if (state.fishing.timer <= 0) {
+            state.fishing.phase = 'bite';
+            state.fishing.timer = 2.4; // Window to reel in
+            sfx.biteAlert();
+            const alertEl = document.getElementById('marker-player');
+            alertEl.textContent = '❗';
+            alertEl.className = 'marker alert';
+            alertEl.style.display = 'flex';
+          }
+        } else if (state.fishing.phase === 'bite') {
+          bobberGroup.position.y = -0.68 + Math.sin(elapsed * 24) * 0.08;
+          rippleRing.scale.setScalar(1.3 + Math.sin(elapsed * 16) * 0.4);
+          state.fishing.timer -= dt;
+          if (state.fishing.timer <= 0) {
+            // Fish got away, return to waiting
+            state.fishing.phase = 'waiting';
+            state.fishing.timer = 2.0;
+            document.getElementById('marker-player').style.display = 'none';
+          }
+        }
+
+        if (state.fishing.active) {
+          projectToScreen(player.pos.clone().add(new THREE.Vector3(0, 3.1, 0)), document.getElementById('marker-player'));
+        }
+      }
+
+      // 6. Aquarium Swimming Fish & Coin Drops
+      state.aquariumFish.forEach((f) => {
+        f.angle += f.speed * 0.55 * dt;
+        const rx = 1.45, rz = 1.05;
+        const nx = aqX + Math.cos(f.angle) * rx;
+        const nz = aqZ + Math.sin(f.angle) * rz;
+        const dx = nx - f.mesh.position.x;
+        const dz = nz - f.mesh.position.z;
+        f.mesh.position.set(nx, f.yBase + Math.sin(elapsed * 2.5 + f.phase) * 0.14, nz);
+        f.mesh.rotation.y = Math.atan2(-dz, dx);
+
+        f.coinTimer -= dt;
+        if (f.coinTimer <= 0) {
+          f.coinTimer = 6.5 + Math.random() * 4.5;
+          spawnAquariumCoin(f);
+        }
+      });
+
+      // Spin & Auto-Collect Aquarium Coins on Walkover
+      for (let i = state.aquariumCoins.length - 1; i >= 0; i--) {
+        const c = state.aquariumCoins[i];
+        c.mesh.rotation.z += dt * 3.0;
+        c.mesh.position.y = 0.55 + Math.sin(elapsed * 3.5 + i) * 0.1;
+        if (Math.hypot(player.pos.x - c.mesh.position.x, player.pos.z - c.mesh.position.z) < 1.35) {
+          collectAquariumCoin(i);
+        }
+      }
+
+      // 7. Kitchen Cooking Pot Simulation
+      const cookWrap = document.getElementById('cook-bar-wrap');
+      const cookFill = document.getElementById('cook-bar-fill');
+      if (state.cooking.hasFish) {
+        const c = state.cooking;
+        c.progress += dt * 13.5;
+        potFoodMesh.rotation.y += dt * 2.2;
+        potFoodMesh.position.y = 0.62 + Math.sin(elapsed * 8) * 0.04;
+
+        c.sizzleTimer -= dt;
+        if (c.sizzleTimer <= 0) {
+          c.sizzleTimer = 0.75;
+          sfx.sizzle();
+          spawnParticles(new THREE.Vector3(stoveX, 1.95, stoveZ), c.burned ? 0x37474f : 0xffffff, 3);
+        }
+
+        cookWrap.style.display = 'block';
+        projectToScreen(new THREE.Vector3(stoveX, 2.85, stoveZ), cookWrap);
+        const pct = Math.min(100, c.progress);
+        cookFill.style.width = `${pct}%`;
+
+        if (c.progress < 55) {
+          cookFill.style.backgroundColor = '#29b6f6'; // Heating
+        } else if (c.progress <= 92) {
+          cookFill.style.backgroundColor = '#66bb6a'; // Ready!
+        } else {
+          c.burned = true;
+          cookFill.style.backgroundColor = '#ef5350'; // Burned!
+          potBroth.material.color.setHex(0x263238);
+        }
+      }
+
+      // 8. Update 3D Particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.life -= dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.mesh.scale.setScalar(Math.max(0.01, p.life));
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          state.particles.splice(i, 1);
+        }
+      }
+
+      // 9. Proximity Check for Bottom Action Prompt
+      nearestInteractable = null;
+      let bestDist = Infinity;
+      for (const it of interactables) {
+        const d = Math.hypot(player.pos.x - it.x, player.pos.z - it.z);
+        if (d <= it.radius && d < bestDist) {
+          bestDist = d;
+          nearestInteractable = it;
+        }
+      }
+
+      const actionPill = document.getElementById('action-pill');
+      if (nearestInteractable) {
+        const info = nearestInteractable.getPrompt();
+        document.getElementById('action-icon').textContent = info.icon;
+        document.getElementById('action-label').textContent = info.text;
+        actionPill.classList.add('visible');
+      } else {
+        actionPill.classList.remove('visible');
+      }
+
+      // 10. Smooth Unobstructed Isometric Follow Camera
+      const rotatedOffset = camOffsetDefault.clone().multiplyScalar(camZoom);
+      rotatedOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), camYaw);
+      const desiredCamPos = player.pos.clone().add(rotatedOffset);
+      // Keep camera high enough to never clip into ocean or pergola beams
+      desiredCamPos.y = Math.max(10.5, desiredCamPos.y);
+      camera.position.lerp(desiredCamPos, 6.5 * dt);
+
+      const lookTarget = player.pos.clone().add(new THREE.Vector3(0, 1.1, 0));
+      camera.lookAt(lookTarget);
+
+      // Project all diegetic markers
+      diegeticBindings.forEach((b) => projectToScreen(b.pos, b.el));
+
+      renderer.render(scene, camera);
+    }
+
+    // Handle Responsive Landscape Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Initialize HUD & Start Loop on Load
+    window.onload = () => {
+      updateHUD();
+      animate();
+    };
+  </script>
+</body>
+</html>
